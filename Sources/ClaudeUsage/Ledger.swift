@@ -9,11 +9,20 @@ struct UsageRecord: Codable, Hashable {
     let model: String
     let project: String
     let session: String
-    let input, cacheWrite, cacheRead, output: Int
-    let usd, usdInput, usdCacheWrite, usdCacheRead, usdOutput: Double
-    let priced: Bool
-    let estimated: Bool
+    let use: TokenUse       // raw counts, kept so a new price list reprices history
+    var input: Int { use.input }
+    var cacheWrite: Int { use.cw5 + use.cw1h }
+    var cacheRead: Int { use.cacheRead }
+    var output: Int { use.output }
     var tokens: Int { input + cacheWrite + cacheRead + output }
+    var usd = 0.0, usdInput = 0.0, usdCacheWrite = 0.0, usdCacheRead = 0.0, usdOutput = 0.0
+    var priced = false, estimated = false
+
+    mutating func reprice(_ book: PriceBook = .shared) {
+        let (c, p, e) = book.cost(model: model, use)
+        usd = c.total; usdInput = c.input; usdCacheWrite = c.cacheWrite; usdCacheRead = c.cacheRead; usdOutput = c.output
+        priced = p; estimated = e
+    }
 }
 
 /// A LiteLLM "Budget has been exceeded" answer from an API gateway: the gateway's own spend count at that moment.
@@ -25,7 +34,7 @@ struct Anchor: Codable, Hashable {
 
 private struct LedgerFile: Codable {
     var version = LedgerFile.currentVersion
-    static let currentVersion = 2
+    static let currentVersion = 3
     var offsets: [String: Int64] = [:]
     var records: [UsageRecord] = []
     var anchors: [Anchor] = []
@@ -50,6 +59,7 @@ final class Ledger: @unchecked Sendable {
         if let raw = try? Data(contentsOf: file), let decoded = try? JSONDecoder().decode(LedgerFile.self, from: raw),
            decoded.version == LedgerFile.currentVersion {
             data = decoded
+            reprice()
             ids = Set(decoded.records.map(\.id))
             anchorKeys = Set(decoded.anchors.map { "\($0.ts)|\($0.cost)" })
         }
@@ -57,6 +67,11 @@ final class Ledger: @unchecked Sendable {
 
     var records: [UsageRecord] { data.records }
     var anchors: [Anchor] { data.anchors }
+
+    /// Applies the current prices to every call (after a price list update).
+    func reprice() {
+        for i in data.records.indices { data.records[i].reprice() }
+    }
 
     /// Reads only bytes appended since the last scan. Returns the number of new records.
     @discardableResult
@@ -148,9 +163,8 @@ final class LineParser {
         let cacheRead = int(usage, "cache_read_input_tokens")
         let output = int(usage, "output_tokens")
         let web = int(usage["server_tool_use"] as? [String: Any], "web_search_requests")
-        let (c, priced, estimated) = Pricing.cost(
-            model: model, input: input, cw5: cw5, cw1h: cw1h, cacheRead: cacheRead, output: output,
-            webSearch: web, fast: (usage["speed"] as? String) == "fast", usGeo: (usage["inference_geo"] as? String) == "us")
+        let use = TokenUse(input: input, cw5: cw5, cw1h: cw1h, cacheRead: cacheRead, output: output, webSearch: web,
+                           fast: (usage["speed"] as? String) == "fast", usGeo: (usage["inference_geo"] as? String) == "us")
 
         let msgId = msg["id"] as? String ?? ""
         let reqId = obj["requestId"] as? String ?? ""
@@ -158,14 +172,12 @@ final class LineParser {
         let comps = calendar.dateComponents([.year, .month, .day], from: date)
         let day = (comps.year ?? 0) * 10000 + (comps.month ?? 0) * 100 + (comps.day ?? 0)
         let entry = obj["entrypoint"] as? String ?? ""
-        return .record(UsageRecord(
+        var record = UsageRecord(
             id: "\(msgId)|\(reqId)|\(msgId.isEmpty ? String(ms) : "")",
-            ts: ms, day: day,
-            source: entry,
-            model: model, project: project(obj["cwd"] as? String), session: obj["sessionId"] as? String ?? "",
-            input: input, cacheWrite: cw5 + cw1h, cacheRead: cacheRead, output: output,
-            usd: c.total, usdInput: c.input, usdCacheWrite: c.cacheWrite, usdCacheRead: c.cacheRead, usdOutput: c.output,
-            priced: priced, estimated: estimated))
+            ts: ms, day: day, source: entry, model: model,
+            project: project(obj["cwd"] as? String), session: obj["sessionId"] as? String ?? "", use: use)
+        record.reprice()
+        return .record(record)
     }
 
     private func parseAnchor(_ bytes: Data) -> Result {

@@ -38,17 +38,15 @@ enum DemoData {
                 let cacheWrite = rng.next() < 0.12 ? Int(Double(ctx) * 0.3) : Int(rng.next() * 6000)
                 let input = 10 + Int(rng.next() * 400)
                 let output = 80 + Int(rng.next() * 1500)
-                let c = Pricing.cost(model: model, input: input, cw5: cacheWrite, cw1h: 0, cacheRead: ctx, output: output,
-                                     webSearch: 0, fast: false, usGeo: false).0
                 let comps = cal.dateComponents([.year, .month, .day], from: ts)
                 n += 1
-                records.append(UsageRecord(
+                var rec = UsageRecord(
                     id: "demo-\(n)", ts: ts.timeIntervalSince1970 * 1000,
                     day: comps.year! * 10000 + comps.month! * 100 + comps.day!,
                     source: p.1, model: model, project: p.0, session: "s\(Int(rng.next() * 30))",
-                    input: input, cacheWrite: cacheWrite, cacheRead: ctx, output: output,
-                    usd: c.total, usdInput: c.input, usdCacheWrite: c.cacheWrite, usdCacheRead: c.cacheRead, usdOutput: c.output,
-                    priced: true, estimated: false))
+                    use: TokenUse(input: input, cw5: cacheWrite, cacheRead: ctx, output: output))
+                rec.reprice()
+                records.append(rec)
             }
         }
         records.sort { $0.ts < $1.ts }

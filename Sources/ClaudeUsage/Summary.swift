@@ -103,9 +103,10 @@ enum Summarizer {
             sources.insert(r.source)
             s.lastTs = max(s.lastTs, r.ts)
             if s.oldestDay == 0 || r.day < s.oldestDay { s.oldestDay = r.day }
-            if disabled.contains(r.source) { continue }
+            // "Now" ignores every filter, like the budget.
             if r.day == todayInt { s.today.add(r); todayBy[r.source, default: Bucket()].add(r) }
             if nowMs - r.ts <= 3_600_000 { s.lastHour.add(r) }
+            if disabled.contains(r.source) { continue }
             guard r.day >= fromDay && r.day <= toDay else { continue }
             s.total.add(r)
             bySource[r.source, default: Bucket()].add(r)

@@ -35,6 +35,7 @@ struct SettingsView: View {
                         ForEach(MenuBarShows.allCases) { Text($0.title).tag($0) }
                     }
                     Toggle(T("Notify at the threshold and the limit", "Eşik ve limitte bildirim gönder"), isOn: $model.notify)
+                    Toggle(T("Update prices daily (LiteLLM's public list on GitHub)", "Fiyatları her gün güncelle (GitHub'daki LiteLLM listesi)"), isOn: $model.autoPrices)
                     Toggle(T("Open at login", "Bilgisayar açılınca başlat"), isOn: Binding(
                         get: { SMAppService.mainApp.status == .enabled },
                         set: { on in try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() }))
@@ -61,7 +62,7 @@ struct MenuBarPanel: View {
             Text(T("\(Fmt.month(b.monthStart)) budget", "\(Fmt.month(b.monthStart)) bütçesi")).font(.system(size: 11)).foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline) {
                 Text(Fmt.usd(b.estimate)).font(.system(size: 26, weight: .semibold))
-                Text("/ \(Fmt.usd(b.budget))").foregroundStyle(.secondary)
+                if model.budgetSet { Text("/ \(Fmt.usd(b.budget))").foregroundStyle(.secondary) }
             }
             ThinBar(value: b.budget > 0 ? b.estimate / b.budget : 0,
                     color: b.status == .good ? Theme.accent : b.status == .warning ? Theme.warning : b.status == .serious ? Theme.serious : Theme.critical)
@@ -115,9 +116,9 @@ struct ClaudeUsageApp: App {
     var body: some Scene {
         Window("Claude Usage", id: "main") {
             DashboardView(model: model)
-                .frame(minWidth: 1100, minHeight: 700)
+                .frame(minWidth: 1180, minHeight: 700)
         }
-        .defaultSize(width: 1320, height: 900)
+        .defaultSize(width: 1420, height: 920)
 
         MenuBarExtra {
             MenuBarPanel(model: model)
@@ -149,18 +150,23 @@ enum Snapshot {
             let t0 = Date()
             model.refresh()
             while model.scanning { try? await Task.sleep(nanoseconds: 100_000_000) }
-            let view = DashboardContent(model: model, showSettings: .constant(false))
-                .padding(20).frame(width: 1320).background(Theme.page)
-                .environment(\.colorScheme, dark ? .dark : .light)
-            let renderer = ImageRenderer(content: view)
-            renderer.scale = 2
-            NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
-                MainActor.assumeIsolated {
-                    if let img = renderer.nsImage, let tiff = img.tiffRepresentation,
-                       let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-                        try? png.write(to: URL(fileURLWithPath: path))
-                    }
-                }
+            // Render the real AppKit-backed view (segmented controls, menus) in an offscreen window.
+            let width: CGFloat = 1420
+            let root = DashboardPrint(model: model).frame(width: width).environment(\.colorScheme, dark ? .dark : .light)
+            let host = NSHostingView(rootView: root)
+            host.frame = NSRect(x: 0, y: 0, width: width, height: 800)
+            let size = host.fittingSize
+            host.frame = NSRect(x: 0, y: 0, width: width, height: size.height)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            window.contentView = host
+            window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
+            window.orderFrontRegardless()
+            host.layoutSubtreeIfNeeded()
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: rep)
+                if let png = rep.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: path)) }
             }
             print("scan+render \(Int(Date().timeIntervalSince(t0) * 1000)) ms, records \(model.summary.recordCount), estimate \(model.budgetState.estimate), factor \(model.budgetState.factor), local month \(model.budgetState.localMonth)")
             exit(0)

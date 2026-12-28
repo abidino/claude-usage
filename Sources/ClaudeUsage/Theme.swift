@@ -13,6 +13,7 @@ extension Color {
 
 enum Theme {
     static let page = Color(light: 0xf9f9f9, dark: 0x0b0b0b)
+    static let pane = Color(light: 0xf0f1f3, dark: 0x141414)   // the month pane, set apart from the filtered page
     static let surface = Color(light: 0xffffff, dark: 0x191919)
     static let surface2 = Color(light: 0xf3f3f3, dark: 0x222222)
     static let text = Color(light: 0x191919, dark: 0xefefef)

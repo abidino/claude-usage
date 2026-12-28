@@ -36,13 +36,17 @@ final class AppModel {
     static let refreshInterval: TimeInterval = 15 * 60
 
     // Settings (UserDefaults)
-    var budget: Double { didSet { save("budget", budget) } }
+    var budget: Double { didSet { save("budget", budget); budgetSet = true } }
+    /// False until the user enters a monthly limit; everyone's is different.
+    private(set) var budgetSet: Bool
     var margin: Double { didSet { save("margin", margin) } }
     var notify: Bool { didSet { save("notify", notify) } }
     var menuBarShows: MenuBarShows { didSet { save("menuBarShows", menuBarShows.rawValue) } }
     var language: AppLanguage { didSet { save("language", language.rawValue); L10n.apply(language); recompute() } }
     /// Display names the user gave to transcript entrypoints, e.g. "sdk-ts" -> "Release Bot".
     var names: [String: String] { didSet { save("names", names) } }
+    /// Download LiteLLM's public price list at most once a day.
+    var autoPrices: Bool { didSet { save("autoPrices", autoPrices); if autoPrices { updatePricesIfStale() } } }
 
     // View state
     var range: RangeChoice = .d30 { didSet { recompute() } }
@@ -56,6 +60,8 @@ final class AppModel {
     private(set) var budgetState = BudgetState()
     private(set) var lastScan: Date?
     private(set) var scanning = false
+    private(set) var pricesUpdatedAt: Date? = PriceBook.shared.fetchedAt
+    private var fetchingPrices = false
     let demo: Bool
     private let ledger: Ledger?
     private var records: [UsageRecord] = []
@@ -67,13 +73,15 @@ final class AppModel {
         self.demo = demo
         Self.migrateLegacyDefaults()
         let d = UserDefaults.standard
-        budget = demo ? 400 : d.object(forKey: "budget") as? Double ?? 1000
+        budgetSet = demo || d.object(forKey: "budget") != nil
+        budget = demo ? 400 : d.object(forKey: "budget") as? Double ?? 0
         margin = demo ? 50 : d.object(forKey: "margin") as? Double ?? 100
         notify = d.object(forKey: "notify") as? Bool ?? true
         menuBarShows = MenuBarShows(rawValue: d.string(forKey: "menuBarShows") ?? "") ?? .estimate
         let lang = AppLanguage(rawValue: d.string(forKey: "language") ?? "") ?? .system
         language = lang
         names = demo ? [:] : d.dictionary(forKey: "names") as? [String: String] ?? [:]
+        autoPrices = demo ? false : d.object(forKey: "autoPrices") as? Bool ?? true
         L10n.apply(lang)
         if demo {
             ledger = nil
@@ -119,8 +127,34 @@ final class AppModel {
                 self.scanning = false
                 self.recompute()
                 self.checkNotification()
+                self.updatePricesIfStale()
             }
         }
+    }
+
+    /// Fetches the price list when it is older than a day, then reprices every call.
+    func updatePricesIfStale() {
+        guard autoPrices, !demo, !fetchingPrices, PriceBook.shared.isStale(), let ledger else { return }
+        fetchingPrices = true
+        Task.detached(priority: .utility) {
+            let changed = await PriceBook.shared.update()
+            if changed { ledger.reprice() }
+            let recs = ledger.records
+            await MainActor.run {
+                self.fetchingPrices = false
+                self.pricesUpdatedAt = PriceBook.shared.fetchedAt
+                if changed { self.records = recs; self.recompute() }
+            }
+        }
+    }
+
+    var priceSourceText: String {
+        if let at = pricesUpdatedAt {
+            return T("Prices: LiteLLM's public list (\(PriceBook.shared.remoteModelCount) Claude models), updated \(Fmt.day(at)) \(Fmt.time(at)); built-in list (\(PriceBook.builtInDate)) as fallback.",
+                     "Fiyatlar: LiteLLM'in açık listesi (\(PriceBook.shared.remoteModelCount) Claude modeli), güncelleme \(Fmt.day(at)) \(Fmt.time(at)); yedek olarak yerleşik liste (\(PriceBook.builtInDate)).")
+        }
+        return T("Prices: built-in Claude API list prices (\(PriceBook.builtInDate)).",
+                 "Fiyatlar: yerleşik Claude API liste fiyatları (\(PriceBook.builtInDate)).")
     }
 
     var bounds: (Date, Date) {
@@ -162,7 +196,7 @@ final class AppModel {
     }
 
     private func checkNotification() {
-        guard notify, !demo else { return }
+        guard notify, !demo, budgetSet, budget > 0 else { return }
         let b = budgetState
         let key = "notified-\(Summarizer.dayInt(b.monthStart))-\(Int(b.budget))"
         let done = defaults.integer(forKey: key)

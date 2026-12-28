@@ -19,14 +19,18 @@ API call together with the app that made it (`entrypoint`), and shows the whole 
 - **Today, 7, 14, 30 days, this month or any range**; an hourly chart for a single day
 - **Per app**: spend, tokens, output tokens, calls and cost per million tokens; rename apps as you call them
   (an Agent SDK app can show up as "Release Bot", say)
-- **Monthly budget card**: limit, a request threshold below it, the pace of the last 7 days and the date you will
-  hit the threshold, so you can ask for more before you are cut off
+- **This month, apart from the filters**: a side pane with your monthly limit (set your own), a request threshold
+  below it, the pace of the last 7 days and the date you will hit the threshold, so you can ask for more before
+  you are cut off; today and the last hour sit right under it
 - **Notifications** at the threshold and at the limit; this month's spend in the menu bar
 - **Token types**: how much went to input, cache writes, cache reads and output
 - **Projects and models**: the most expensive working folders (git worktrees show their branch) and models
 - **English and Turkish**, light and dark
 - **Keeps history**: Claude Code deletes transcripts after 30 days; the app keeps every call it saw in its own ledger
-- **Private**: reads local files only and makes no network requests
+- **Prices stay current**: once a day the app downloads [LiteLLM's public price list](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json)
+  and reprices your whole history with it; the list built into the app is the fallback
+- **Private**: your transcripts never leave your Mac; the price list download is the only network request
+  (Settings → Update prices daily turns it off)
 
 ## Behind a LiteLLM gateway
 
@@ -42,7 +46,9 @@ So the budget card tracks the number your gateway enforces, and corrects itself 
 
 ## Install
 
-Requires macOS 14 or later and Xcode (SwiftUI's macro plugins ship with Xcode, not with the Command Line Tools).
+Requires macOS 14 or later.
+
+**Build from source** (needs Xcode; SwiftUI's macro plugins ship with Xcode, not with the Command Line Tools):
 
 ```sh
 git clone https://github.com/abidino/claude-usage.git
@@ -56,12 +62,22 @@ scripts/build-app.sh --install   # builds, copies to /Applications/Claude Usage.
 swift build -c release && .build/release/ClaudeUsage --demo
 ```
 
+**A downloaded build** is not notarized by Apple, so macOS asks before the first launch: right-click
+`Claude Usage.app` → **Open** → **Open**, or run `xattr -dr com.apple.quarantine "/Applications/Claude Usage.app"`.
+
 ## How costs are computed
 
-Each call is priced at the Claude API list price of its model (input, 5-minute and 1-hour cache writes, cache
-reads, output, fast mode, US-only inference, web search). The table lives in
-[`Pricing.swift`](Sources/ClaudeUsage/Pricing.swift); unknown future models fall back to their family's newest price
-and are marked `≈`. Your invoice can differ: discounts, contracts, or a gateway with its own price list.
+Each call is priced by its model: input, 5-minute and 1-hour cache writes, cache reads, output, prompt-length tiers
+(Haiku 5.5 above 100K tokens), fast mode, US-only inference and web search.
+
+1. **LiteLLM's price list**, downloaded at most once a day and cached in `~/Library/Application Support/ClaudeUsage/prices.json`.
+   It is community maintained and usually lists a new model within days.
+2. **The list built into the app** ([`Pricing.swift`](Sources/ClaudeUsage/Pricing.swift), Claude API list prices)
+   when the download is off, fails, or lacks a model.
+3. Unknown models fall back to their family's newest price and are marked `≈`.
+
+The ledger keeps raw token counts, not dollars, so when prices change your history is repriced too. Your invoice can
+still differ: discounts, contracts, or a gateway with its own price list.
 
 The app refreshes on launch, every 15 minutes, when the window opens and from the refresh button, reading only
 what was appended since the last time.
@@ -84,11 +100,15 @@ uygulamalar, terminal ve VS Code kullanımını token ve dolar olarak tek yerde 
 
 - Bugün / 7 / 14 / 30 gün / bu ay / özel aralık; tek gün için saatlik grafik
 - Uygulamalara göre harcama, token ve 1M token başına maliyet; uygulamalara istediğin adı verebilirsin
-- Aylık bütçe kartı: limit, limitin altındaki talep eşiği, son 7 günün hızı ve eşiğe ulaşacağın tarih
+- Filtrelerden bağımsız "Bu ay" paneli: kendi belirlediğin aylık limit, limitin altındaki talep eşiği, son 7 günün
+  hızı ve eşiğe ulaşacağın tarih; altında bugün ve son 1 saat
 - Eşikte ve limitte bildirim; menü çubuğunda bu ayki harcama
 - LiteLLM gateway arkasındaysan, gateway'in "Budget has been exceeded" cevaplarındaki gerçek rakamı kullanarak
   gateway'in saydığını tahmin eder
+- Fiyatlar her gün LiteLLM'in açık listesinden güncellenir, geçmiş de yeni fiyatla hesaplanır; kayıtların
+  bilgisayardan çıkmaz (Ayarlar'dan kapatılabilir)
 - İngilizce ve Türkçe arayüz (Ayarlar → Dil)
+- İndirilen hazır sürüm Apple tarafından onaylı olmadığı için ilk açılışta sağ tık → Aç demen yeterli
 
 Kurulum için yukarıdaki **Install** bölümüne bak.
 
