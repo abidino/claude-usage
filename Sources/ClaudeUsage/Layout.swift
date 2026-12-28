@@ -58,10 +58,9 @@ struct MonthPane: View {
                     Text(updatedText).font(.system(size: 11)).foregroundStyle(Theme.text2)
                 }
                 Spacer()
-                Button { model.refresh() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).help(T("Refresh", "Yenile")).disabled(model.scanning)
-                Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                    .buttonStyle(.borderless).help(T("Settings", "Ayarlar"))
+                HoverIconButton(symbol: "arrow.clockwise", help: T("Refresh", "Yenile")) { model.refresh() }
+                    .disabled(model.scanning)
+                HoverIconButton(symbol: "gearshape", help: T("Settings", "Ayarlar")) { showSettings = true }
             }
             .padding(.top, 12)   // clear the window's traffic lights
             .padding(.bottom, 8)
@@ -122,9 +121,13 @@ struct BudgetPanel: View {
                         Text("/ \(Fmt.usd(b.budget))").font(.system(size: 15)).foregroundStyle(Theme.text2)
                     }
                     Spacer(minLength: 0)
-                    Button { editing = true } label: { Image(systemName: "pencil") }
-                        .buttonStyle(.borderless).help(T("Monthly limit", "Aylık limit"))
-                        .popover(isPresented: $editing, arrowEdge: .trailing) { LimitEditor(model: model) }
+                    Button { editing = true } label: {
+                        Label(T("Edit", "Düzenle"), systemImage: "pencil").font(.system(size: 11, weight: .medium))
+                    }
+                    .buttonStyle(.bordered).controlSize(.small)
+                    .help(T("Set your monthly limit", "Aylık limitini ayarla"))
+                    .clickable()
+                    .popover(isPresented: $editing, arrowEdge: .trailing) { LimitEditor(model: model) }
                 }
                 if model.budgetSet {
                     VStack(alignment: .leading, spacing: 14) {
@@ -152,6 +155,7 @@ struct BudgetPanel: View {
                     }
                 } else {
                     Button(T("Set monthly limit", "Aylık limit belirle")) { editing = true }
+                        .buttonStyle(.borderedProminent).clickable()
                 }
             }
         }

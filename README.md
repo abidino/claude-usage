@@ -46,24 +46,32 @@ Turn it on in Settings → Budget → Advanced. It is off by default, so everyon
 
 ## Install
 
-Requires macOS 14 or later.
+Requires macOS 14 or later, Apple Silicon or Intel.
 
-**Build from source** (needs Xcode; SwiftUI's macro plugins ship with Xcode, not with the Command Line Tools):
-
-```sh
-git clone https://github.com/abidino/claude-usage.git
-cd claude-usage
-scripts/build-app.sh --install   # builds, copies to /Applications/Claude Usage.app and opens it
-```
-
-`scripts/build-app.sh` alone leaves the app in `dist/`. Try it without any transcripts:
+**Homebrew**
 
 ```sh
-swift build -c release && .build/release/ClaudeUsage --demo
+brew install --cask abidino/tap/claude-usage
 ```
 
-**A downloaded build** is not notarized by Apple, so macOS asks before the first launch: right-click
-`Claude Usage.app` → **Open** → **Open**, or run `xattr -dr com.apple.quarantine "/Applications/Claude Usage.app"`.
+**Download**: get `Claude-Usage-<version>.zip` from [Releases](https://github.com/abidino/claude-usage/releases/latest),
+unzip and move `Claude Usage.app` to Applications. The app is not notarized by Apple, so macOS asks before the
+first launch: right-click the app → **Open** → **Open** (or `xattr -dr com.apple.quarantine "/Applications/Claude Usage.app"`).
+
+**From source** (needs Xcode; SwiftUI's macro plugins ship with Xcode, not the Command Line Tools):
+
+```sh
+git clone https://github.com/abidino/claude-usage.git && cd claude-usage
+scripts/build-app.sh --install     # builds, copies to /Applications and opens it
+.build/release/ClaudeUsage --demo  # or try it with made-up data
+```
+
+### Updates
+
+The app checks for a new version once a day and offers to install it in place
+([Sparkle](https://sparkle-project.org), every update verified against the signing key built into the app).
+Your limit, app names, language and history are kept. Settings → General has **Check for Updates…** and the
+automatic check switch. Homebrew users can also `brew upgrade`.
 
 ## How costs are computed
 
@@ -90,6 +98,17 @@ ClaudeUsage --snapshot out.png [--demo] [--dark] [--lang en|tr] [--range today|d
 
 renders the dashboard to a PNG and exits.
 
+## Releasing
+
+1. Add a `## [1.2.0] - YYYY-MM-DD` section to [CHANGELOG.md](CHANGELOG.md) and commit.
+2. `scripts/release.sh 1.2.0`, then `git push origin main v1.2.0`.
+
+The [release workflow](.github/workflows/release.yml) builds the universal app, signs the update, publishes the
+GitHub release with the zip and `appcast.xml`, and bumps the cask in
+[abidino/homebrew-tap](https://github.com/abidino/homebrew-tap). It needs two repository secrets:
+`SPARKLE_PRIVATE_KEY` (the EdDSA key from Sparkle's `generate_keys -x`) and `HOMEBREW_TAP_TOKEN`
+(a token that can push to the tap; without it the cask step is skipped).
+
 ---
 
 ## Türkçe
@@ -110,7 +129,9 @@ uygulamalar, terminal ve VS Code kullanımını token ve dolar olarak tek yerde 
 - İngilizce ve Türkçe arayüz (Ayarlar → Dil)
 - İndirilen hazır sürüm Apple tarafından onaylı olmadığı için ilk açılışta sağ tık → Aç demen yeterli
 
-Kurulum için yukarıdaki **Install** bölümüne bak.
+Kurulum: `brew install --cask abidino/tap/claude-usage` ya da [Releases](https://github.com/abidino/claude-usage/releases/latest)
+sayfasından zip'i indir (ilk açılışta sağ tık → Aç). Uygulama günde bir kez yeni sürümü denetler ve kendini
+günceller; limitin, uygulama adların, dil seçimin ve geçmişin korunur.
 
 ![Türkçe arayüz](docs/screenshot-tr.png)
 

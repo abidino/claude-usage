@@ -34,6 +34,14 @@ struct SettingsView: View {
             }
             Toggle(T("Notify at the threshold and the limit", "Eşikte ve limitte bildirim gönder"), isOn: $model.notify)
             Toggle(T("Update prices daily", "Fiyatları her gün güncelle"), isOn: $model.autoPrices)
+            if Updater.available {
+                Toggle(T("Check for app updates automatically", "Uygulama güncellemelerini otomatik denetle"),
+                       isOn: Binding(get: { Updater.automatic }, set: { Updater.automatic = $0 }))
+                LabeledContent(T("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")",
+                                 "Sürüm \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")) {
+                    Button(T("Check for Updates…", "Güncellemeleri Denetle…")) { Updater.checkNow() }
+                }
+            }
             Toggle(T("Open at login", "Bilgisayar açılınca başlat"), isOn: Binding(
                 get: { SMAppService.mainApp.status == .enabled },
                 set: { on in try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() }))
@@ -138,6 +146,7 @@ struct MenuBarPanel: View {
             Divider()
             HStack {
                 Button(T("Open dashboard", "Paneli aç")) { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
+                    .keyboardShortcut(.defaultAction)
                 Button(T("Refresh", "Yenile")) { model.refresh() }
                 Spacer()
                 Button(T("Quit", "Çık")) { NSApp.terminate(nil) }
@@ -168,6 +177,7 @@ struct ClaudeUsageApp: App {
             Snapshot.run(model: m, path: args[i + 1])
         } else {
             m.start()
+            if !m.demo { Updater.start() }
         }
     }
 
