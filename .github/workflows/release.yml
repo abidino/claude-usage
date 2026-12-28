@@ -65,6 +65,7 @@ jobs:
           V="${GITHUB_REF_NAME#v}"
           SHA=$(shasum -a 256 "dist/Claude-Usage-$V.zip" | cut -d' ' -f1)
           git clone "https://x-access-token:${TAP_TOKEN}@github.com/abidino/homebrew-tap.git" tap
+          git -C tap checkout -B main   # the tap may still be empty
           mkdir -p tap/Casks
           sed -e "s/@VERSION@/$V/" -e "s/@SHA256@/$SHA/" packaging/homebrew/claude-usage.rb > tap/Casks/claude-usage.rb
           cd tap
@@ -72,4 +73,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Casks/claude-usage.rb
           git commit -m "claude-usage $V"
-          git push
+          git push origin HEAD:main
