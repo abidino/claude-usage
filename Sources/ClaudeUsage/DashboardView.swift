@@ -21,23 +21,19 @@ struct Tiles: View {
     let s: Summary
     var body: some View {
         let t = s.total
-        HStack(spacing: 14) {
-            tile(T("Spend (local)", "Harcama (yerel)"), Fmt.usd(t.usd),
-                 s.days > 1 ? T("\(Fmt.usd(t.usd / Double(s.days))) per day", "günlük ortalama \(Fmt.usd(t.usd / Double(s.days)))") : T("today", "bugün"))
-            tile(T("Total tokens", "Toplam token"), Fmt.tokens(t.tokens),
-                 T("cache reads \(Fmt.pct(t.tokens > 0 ? Double(t.cacheRead) / Double(t.tokens) : 0))", "cache okuma \(Fmt.pct(t.tokens > 0 ? Double(t.cacheRead) / Double(t.tokens) : 0))"))
-            tile(T("Output tokens", "Çıktı token"), Fmt.tokens(t.output), T("\(Fmt.usd(t.usdOutput)) on output", "çıktıya giden \(Fmt.usd(t.usdOutput))"))
-            tile(T("Average cost", "Ortalama maliyet"), Fmt.usdCents(t.usdPerMTok), T("per million tokens", "1 milyon token başına"))
-            tile(T("API calls", "API çağrısı"), Fmt.count(t.calls),
-                 t.calls > 0 ? T("\(Fmt.usdCents(t.usd / Double(t.calls))) per call", "çağrı başına \(Fmt.usdCents(t.usd / Double(t.calls)))") : "—")
+        HStack(spacing: Spacing.gap) {
+            tile(T("Spend", "Harcama"), Fmt.usd(t.usd))
+            tile(T("Tokens", "Token"), Fmt.tokens(t.tokens))
+            tile(T("Output tokens", "Çıktı token"), Fmt.tokens(t.output))
+            tile(T("Per 1M tokens", "1M token başına"), Fmt.usdCents(t.usdPerMTok))
+            tile(T("API calls", "API çağrısı"), Fmt.count(t.calls))
         }
     }
-    func tile(_ label: String, _ value: String, _ note: String) -> some View {
+    func tile(_ label: String, _ value: String) -> some View {
         Card(title: "") {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(label).font(.system(size: 11)).foregroundStyle(Theme.text2)
-                Text(value).font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.text)
-                Text(note).font(.system(size: 10)).foregroundStyle(Theme.text2)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(label).font(.system(size: 12)).foregroundStyle(Theme.text2)
+                Text(value).font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
@@ -235,7 +231,7 @@ struct AppsCard: View {
     let model: AppModel
     let s: Summary
     var body: some View {
-        Card(title: T("By app", "Uygulamalara göre"), subtitle: T("Tokens and dollars each app burned", "Hangi uygulama ne kadar token ve dolar yaktı")) {
+        Card(title: T("By app", "Uygulamalara göre")) {
             let parts = s.bySource.filter { $0.bucket.usd > 0 }
             if parts.isEmpty { Text(T("No usage in this range.", "Bu aralıkta kullanım yok.")).foregroundStyle(Theme.text2) }
             GeometryReader { g in
@@ -288,7 +284,7 @@ struct TypesCard: View {
             (T("Output", "Çıktı"), T("what the model wrote (incl. web search)", "modelin yazdığı (web araması dahil)"), t.output, t.usdOutput),
         ]
         let maxUsd = rows.map(\.3).max() ?? 0
-        Card(title: T("By token type", "Token türlerine göre"), subtitle: T("Where the money went", "Paranın hangi token türüne gittiği")) {
+        Card(title: T("By token type", "Token türlerine göre")) {
             Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 10) {
                 GridRow {
                     Text(T("Type", "Tür")).gridColumnAlignment(.leading); Text(T("Tokens", "Token")); Text(T("Token share", "Token payı"))
@@ -297,10 +293,7 @@ struct TypesCard: View {
                 .font(.system(size: 11)).foregroundStyle(Theme.text2)
                 ForEach(rows, id: \.0) { r in
                     GridRow {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(r.0).font(.system(size: 12))
-                            Text(r.1).font(.system(size: 10)).foregroundStyle(Theme.text2)
-                        }
+                        Text(r.0).font(.system(size: 12))
                         Text(Fmt.tokens(r.2))
                         Text(Fmt.pct(t.tokens > 0 ? Double(r.2) / Double(t.tokens) : 0))
                         Text(Fmt.usd(r.3)).fontWeight(.semibold)
@@ -320,7 +313,7 @@ struct ProjectsCard: View {
     let model: AppModel
     let s: Summary
     var body: some View {
-        Card(title: T("Projects", "Projeler ve ticket'lar"), subtitle: T("The 20 most expensive working folders in this range", "Aralıktaki en pahalı 20 çalışma klasörü")) {
+        Card(title: T("Projects", "Projeler")) {
             if s.projects.isEmpty { Text(T("No usage in this range.", "Bu aralıkta kullanım yok.")).foregroundStyle(Theme.text2) }
             Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 7) {
                 GridRow {
@@ -349,7 +342,7 @@ struct ProjectsCard: View {
 struct ModelsCard: View {
     let s: Summary
     var body: some View {
-        Card(title: T("By model", "Modellere göre"), subtitle: T("At current list prices", "Güncel liste fiyatıyla")) {
+        Card(title: T("By model", "Modellere göre")) {
             Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 7) {
                 GridRow {
                     Text(T("Model", "Model")).gridColumnAlignment(.leading); Text(T("Calls", "Çağrı")); Text(T("Tokens", "Token"))
@@ -366,21 +359,5 @@ struct ModelsCard: View {
                 }
             }
         }
-    }
-}
-
-struct Footer: View {
-    let s: Summary
-    let demo: Bool
-    let priceText: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(T("Amounts in the tiles, chart and tables come from local Claude Code transcripts. ", "Kutu, grafik ve tablolardaki tutarlar yerel Claude Code kayıtlarından. ") + priceText)
-            Text(demo ? T("Demo data: made-up usage, nothing was read from disk.", "Demo verisi: uydurma kullanım, diskten bir şey okunmadı.")
-                 : T("Source: ~/.claude/projects · \(Fmt.count(s.recordCount)) API calls · Claude Code deletes transcripts older than 30 days; this app keeps every call it saw in its own ledger.",
-                     "Kaynak: ~/.claude/projects · \(Fmt.count(s.recordCount)) API çağrısı · Claude Code 30 günden eski kayıtları siler, bu uygulama her çağrıyı kendi defterinde saklar."))
-            Text(T("Not affiliated with Anthropic.", "Anthropic ile bağlantılı değildir."))
-        }
-        .font(.system(size: 10)).foregroundStyle(Theme.text2)
     }
 }

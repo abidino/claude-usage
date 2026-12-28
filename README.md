@@ -42,7 +42,7 @@ that answer lands in a transcript. Claude Usage keeps it as an anchor:
 - estimate = latest anchor this month + local spend since then × gap
 - gap = what the gateway counted / what the transcripts show, between the last two anchors
 
-So the budget card tracks the number your gateway enforces, and corrects itself every time you hit a limit.
+Turn it on in Settings → Budget → Advanced. It is off by default, so everyone else sees plain transcript totals.
 
 ## Install
 
@@ -103,8 +103,8 @@ uygulamalar, terminal ve VS Code kullanımını token ve dolar olarak tek yerde 
 - Filtrelerden bağımsız "Bu ay" paneli: kendi belirlediğin aylık limit, limitin altındaki talep eşiği, son 7 günün
   hızı ve eşiğe ulaşacağın tarih; altında bugün ve son 1 saat
 - Eşikte ve limitte bildirim; menü çubuğunda bu ayki harcama
-- LiteLLM gateway arkasındaysan, gateway'in "Budget has been exceeded" cevaplarındaki gerçek rakamı kullanarak
-  gateway'in saydığını tahmin eder
+- LiteLLM gateway arkasındaysan isteğe bağlı düzeltme: gateway'in "Budget has been exceeded" cevaplarındaki
+  sayımı kullanır (Ayarlar → Bütçe → Gelişmiş, varsayılan kapalı)
 - Fiyatlar her gün LiteLLM'in açık listesinden güncellenir, geçmiş de yeni fiyatla hesaplanır; kayıtların
   bilgisayardan çıkmaz (Ayarlar'dan kapatılabilir)
 - İngilizce ve Türkçe arayüz (Ayarlar → Dil)

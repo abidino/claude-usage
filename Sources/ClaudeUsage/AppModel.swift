@@ -47,6 +47,8 @@ final class AppModel {
     var names: [String: String] { didSet { save("names", names) } }
     /// Download LiteLLM's public price list at most once a day.
     var autoPrices: Bool { didSet { save("autoPrices", autoPrices); if autoPrices { updatePricesIfStale() } } }
+    /// Advanced, off by default: correct the month with a LiteLLM gateway's own "Budget has been exceeded" counts.
+    var gatewayCorrection: Bool { didSet { save("gatewayCorrection", gatewayCorrection); recompute() } }
 
     // View state
     var range: RangeChoice = .d30 { didSet { recompute() } }
@@ -82,6 +84,7 @@ final class AppModel {
         language = lang
         names = demo ? [:] : d.dictionary(forKey: "names") as? [String: String] ?? [:]
         autoPrices = demo ? false : d.object(forKey: "autoPrices") as? Bool ?? true
+        gatewayCorrection = demo ? false : d.object(forKey: "gatewayCorrection") as? Bool ?? false
         L10n.apply(lang)
         if demo {
             ledger = nil
@@ -150,11 +153,11 @@ final class AppModel {
 
     var priceSourceText: String {
         if let at = pricesUpdatedAt {
-            return T("Prices: LiteLLM's public list (\(PriceBook.shared.remoteModelCount) Claude models), updated \(Fmt.day(at)) \(Fmt.time(at)); built-in list (\(PriceBook.builtInDate)) as fallback.",
-                     "Fiyatlar: LiteLLM'in açık listesi (\(PriceBook.shared.remoteModelCount) Claude modeli), güncelleme \(Fmt.day(at)) \(Fmt.time(at)); yedek olarak yerleşik liste (\(PriceBook.builtInDate)).")
+            return T("LiteLLM's public list (\(PriceBook.shared.remoteModelCount) Claude models), updated \(Fmt.day(at)) \(Fmt.time(at)); built-in list (\(PriceBook.builtInDate)) as fallback.",
+                     "LiteLLM'in açık listesi (\(PriceBook.shared.remoteModelCount) Claude modeli), güncelleme \(Fmt.day(at)) \(Fmt.time(at)); yedek olarak yerleşik liste (\(PriceBook.builtInDate)).")
         }
-        return T("Prices: built-in Claude API list prices (\(PriceBook.builtInDate)).",
-                 "Fiyatlar: yerleşik Claude API liste fiyatları (\(PriceBook.builtInDate)).")
+        return T("Built-in Claude API list prices (\(PriceBook.builtInDate)).",
+                 "Yerleşik Claude API liste fiyatları (\(PriceBook.builtInDate)).")
     }
 
     var bounds: (Date, Date) {
@@ -172,7 +175,8 @@ final class AppModel {
     func recompute() {
         let (f, t) = bounds
         summary = Summarizer.summarize(records, from: f, to: t, disabled: disabled)
-        budgetState = Summarizer.budget(records, anchors: anchors, budget: budget, margin: margin, defaultFactor: 1.0)
+        budgetState = Summarizer.budget(records, anchors: anchors, budget: budget, margin: margin, defaultFactor: 1.0,
+                                        useAnchors: gatewayCorrection)
     }
 
     func settingsChanged() { recompute(); checkNotification() }

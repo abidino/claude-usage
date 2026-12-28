@@ -54,6 +54,9 @@ struct BudgetState {
     var factorMeasured = false
     var anchor: Anchor?            // the gateway's own count, the latest this month
     var sinceAnchorLocal = 0.0
+    var localAtAnchor = 0.0        // what the transcripts showed when the gateway reported its count
+    /// Billed by the gateway but never written to a transcript.
+    var unseen: Double { max(0, estimate - localMonth) }
     var budget = 1000.0
     var threshold = 900.0
     var avgDaily = 0.0             // last 7 days, idle days count as zero, corrected by factor
@@ -143,8 +146,9 @@ enum Summarizer {
     /// What the gateway counts this month. The transcripts miss a few percent of billed calls
     /// (background requests, interrupted streams), so the estimate starts from the gateway's own number
     /// in its latest "Budget has been exceeded" answer and adds local spend after it times the measured gap.
-    static func budget(_ records: [UsageRecord], anchors: [Anchor], budget: Double, margin: Double,
-                       defaultFactor: Double, now: Date = Date()) -> BudgetState {
+    static func budget(_ records: [UsageRecord], anchors allAnchors: [Anchor], budget: Double, margin: Double,
+                       defaultFactor: Double, useAnchors: Bool = true, now: Date = Date()) -> BudgetState {
+        let anchors = useAnchors ? allAnchors : []
         var b = BudgetState()
         let comps = cal.dateComponents([.year, .month], from: now)
         b.monthStart = cal.date(from: comps) ?? cal.startOfDay(for: now)
@@ -188,6 +192,7 @@ enum Summarizer {
         if let a = monthAnchors.last {
             b.anchor = a
             b.sinceAnchorLocal = local(a.ts, nowMs)
+            b.localAtAnchor = local(startMs - 1, a.ts)
             b.estimate = a.cost + b.sinceAnchorLocal * b.factor
         } else {
             b.estimate = b.localMonth * b.factor
